@@ -66,14 +66,14 @@ def delete_meter(meter_id: int):
 def plug_inputs(today: date) -> dict:
     """Plug energy for the electricity forecast: complete days, months, and where monthly sums are complete."""
     ov = overview(days=30, device=None, price=None)
+    tz = settings().tz
     with pool().connection() as con:
-        n_dev = con.execute("SELECT COUNT(*) FROM devices WHERE NOT retired AND parent_id IS NULL").fetchone()[0]
-        daily = {d: int(wh) for d, wh in con.execute(
-            "SELECT day, SUM(wh) FROM energy_daily GROUP BY day HAVING COUNT(*) >= %s", (n_dev,))}
+        devs = {r[0]: r[1].astimezone(tz).date() for r in con.execute(
+            "SELECT device_id, first_seen FROM devices WHERE NOT retired AND parent_id IS NULL")}
+        daily_rows = [r for r in con.execute("SELECT device_id, day, wh FROM energy_daily") if r[0] in devs]
+        monthly_rows = [r for r in con.execute("SELECT device_id, month, wh FROM energy_monthly") if r[0] in devs]
         monthly = {m: int(wh) for m, wh in con.execute("SELECT month, SUM(wh) FROM energy_monthly GROUP BY month")}
-        complete_from = con.execute(
-            "SELECT MAX(first) FROM (SELECT MIN(month) AS first FROM energy_monthly WHERE wh > 0 GROUP BY device_id) f"
-        ).fetchone()[0]
+    daily, complete_from = costs.plug_coverage(daily_rows, monthly_rows, devs)
     return {"daily": daily, "monthly": monthly, "complete_from": complete_from,
             "last30_wh": ov["kpi"]["last30_wh"], "devices": ov["devices"]}
 

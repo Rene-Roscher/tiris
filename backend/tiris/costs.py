@@ -113,6 +113,41 @@ def due_dates(plans: list[tuple], start: date, end: date) -> list[tuple[date, fl
     return sorted(out)
 
 
+def plug_coverage(daily_rows: list[tuple[str, date, int]], monthly_rows: list[tuple[str, date, int]],
+                  first_seen: dict[str, date]) -> tuple[dict[date, int], date | None]:
+    """Which days and months the plugs cover completely, for the meter calibration.
+
+    A plug without a value on a day means one of three things:
+    - before its first value, a plug whose data starts when tiris first saw it was not there yet: 0;
+    - before its first value, a plug with older history simply does not remember further back: unknown;
+    - after its last value, while other plugs still report, it was unplugged: 0.
+    Returns the summed Wh of every complete day, and the first month from which monthly sums are complete.
+    """
+    days: dict[str, dict[date, int]] = {}
+    for did, d, wh in daily_rows:
+        days.setdefault(did, {})[d] = wh
+    if not days:
+        return {}, None
+    newest = max(max(v) for v in days.values())
+    spans = {did: (min(v), max(v)) for did, v in days.items()}
+    # new: its data starts within two days of the first time tiris saw it (nothing remembered from before)
+    new = {did for did, (lo, _) in spans.items() if did in first_seen and lo >= first_seen[did] - timedelta(days=2)}
+
+    def covered(did: str, d: date) -> bool:
+        lo, hi = spans[did]
+        return d in days[did] or (d < lo and did in new) or (hi < d <= newest)
+
+    all_days = sorted({d for v in days.values() for d in v})
+    complete = {d: sum(v.get(d, 0) for v in days.values()) for d in all_days if all(covered(x, d) for x in days)}
+
+    firsts: dict[str, date] = {}
+    for did, m, wh in monthly_rows:
+        if wh > 0 and (did not in firsts or m < firsts[did]):
+            firsts[did] = m
+    old = [m for did, m in firsts.items() if did not in new]
+    return complete, (max(old) if old else None)
+
+
 def compute(con: psycopg.Connection, meter_id: int, today: date, plugs: dict | None = None) -> dict:
     """plugs (electricity only): {daily: {date: wh} for complete days, monthly: {month: wh}, complete_from: date,
     last30_wh: int, devices: [{id, name, last30_wh, base_w, ...}]}."""
