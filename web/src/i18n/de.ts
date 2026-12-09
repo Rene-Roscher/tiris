@@ -166,7 +166,7 @@ export default {
     noData: 'Für diesen Zeitraum gibt es keine Messwerte.',
     cyclesNote: 'Über 2 Tage zählt tiris auf Minuten- oder 5-Minuten-Werten; kürzere Zyklen fallen dann weg.',
   },
-  costs: { meter: 'Zähler',
+  costs: { readingBill: 'Abrechnung', readingFromBill: 'aus der Jahresrechnung', readingBillHint: 'Nur ein Stand aus der Jahresrechnung beginnt ein neues Abrechnungsjahr. Eigene Ablesungen machen die Prognose genauer.',  meter: 'Zähler',
     title: 'Kosten',
     meters: 'Zähler', addMeter: 'Zähler anlegen', meterName: 'Name', meterNumber: 'Zählernummer', unit: 'Einheit',
     kind: { electricity: 'Strom', gas: 'Gas' },

@@ -89,7 +89,7 @@ export interface DeviceCost { id: string; name: string; kwh_year: number; eur_ye
 export interface MeterCosts {
   meter: Meter & { kwh_per_unit: number }
   tariffs: TariffRow[]
-  readings: { day: string; value: number; estimated: boolean; note: string | null }[]
+  readings: { day: string; value: number; estimated: boolean; billing: boolean; note: string | null }[]
   plans: { id: number; valid_from: string; valid_to: string | null; amount_gross: number; note: string | null }[]
   payments: Payment[]
   price_eur_kwh: number | null; base_eur_month: number | null; contract_end: string | null; warnings: string[]

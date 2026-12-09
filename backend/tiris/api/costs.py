@@ -142,16 +142,18 @@ class ReadingIn(BaseModel):
     day: date
     value: float = Field(ge=0, lt=1e9)
     estimated: bool = False
+    billing: bool = False      # reading from the yearly bill: starts the billing year
     note: str | None = Field(None, max_length=200)
 
 
 @router.post("/meters/{meter_id}/readings")
 def add_reading(meter_id: int, r: ReadingIn):
     with pool().connection() as con:
-        con.execute("""INSERT INTO meter_readings (meter_id, day, value, estimated, note) VALUES (%s, %s, %s, %s, %s)
+        con.execute("""INSERT INTO meter_readings (meter_id, day, value, estimated, billing, note)
+                       VALUES (%s, %s, %s, %s, %s, %s)
                        ON CONFLICT (meter_id, day) DO UPDATE SET value = excluded.value,
-                       estimated = excluded.estimated, note = excluded.note""",
-                    (meter_id, r.day, r.value, r.estimated, r.note))
+                       estimated = excluded.estimated, billing = excluded.billing, note = excluded.note""",
+                    (meter_id, r.day, r.value, r.estimated, r.billing, r.note))
     return {"ok": True}
 
 

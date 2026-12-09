@@ -203,11 +203,11 @@ def _seed_costs(con, first: date, now: datetime, daily: dict, monthly: dict) -> 
             break
         value += plugs_kwh(day, nxt) + REST_KWH_DAY * (nxt - day).days
         day = nxt
-    # the first reading is the last bill (the billing year starts the day after); later ones are own readings that
-    # tiris treats like estimates, so they refine the forecast without starting a new billing year
+    # the first reading is from the last yearly bill (the billing year starts the day after); later ones are own
+    # readings, which refine the forecast without starting a new billing year
     for i, (dd, v) in enumerate(readings):
-        con.execute("INSERT INTO meter_readings (meter_id, day, value, estimated, note) VALUES (%s, %s, %s, %s, %s)",
-                    (meter, dd, v, i > 0, None if i == 0 else "own reading"))
+        con.execute("INSERT INTO meter_readings (meter_id, day, value, estimated, billing, note) "
+                    "VALUES (%s, %s, %s, false, %s, %s)", (meter, dd, v, i == 0, "bill" if i == 0 else "own reading"))
     con.execute("INSERT INTO installment_plans (meter_id, valid_from, amount_gross, note) "
                 "VALUES (%s, %s, 68, 'installment')",
                 (meter, start.replace(day=15)))

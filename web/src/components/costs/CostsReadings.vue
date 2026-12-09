@@ -17,13 +17,13 @@ const { t } = useI18n()
 const id = props.data.meter.id
 const { busy, run } = useAction([['meter-costs', id]], () => t('costs.readings'))
 const today = new Date().toLocaleDateString('sv-SE')
-const f = reactive({ day: today, value: '', estimated: false })
+const f = reactive({ day: today, value: '', estimated: false, billing: false })
 const unit = props.data.meter.unit === 'm3' ? 'm³' : 'kWh'
 async function add() {
   const value = Number(String(f.value).replace(/\./g, '').replace(',', '.'))
   if (!Number.isFinite(value)) return
-  const ok = await run(() => api.post(`/api/meters/${id}/readings`, { day: f.day, value, estimated: f.estimated }), t('common.saved'))
-  if (ok) f.value = ''
+  const ok = await run(() => api.post(`/api/meters/${id}/readings`, { day: f.day, value, estimated: f.estimated, billing: f.billing }), t('common.saved'))
+  if (ok) Object.assign(f, { value: '', estimated: false, billing: false })
 }
 const remove = (day: string) => run(() => api.del(`/api/meters/${id}/readings/${day}`), t('common.deleted'))
 </script>
@@ -54,7 +54,7 @@ const remove = (day: string) => run(() => api.del(`/api/meters/${id}/readings/${
       <ul class="mt-2 divide-y divide-border">
         <li v-for="r in [...data.readings].reverse()" :key="r.day" class="flex items-center gap-3 py-1.5">
           <span class="w-28">{{ dateMedium(r.day) }}</span>
-          <span class="flex-1 tabular">{{ num(r.value, 1) }} {{ unit }}<span v-if="r.estimated" class="text-caption">, {{ t('costs.estimated') }}</span>
+          <span class="flex-1 tabular">{{ num(r.value, 1) }} {{ unit }}<span v-if="r.billing" class="font-medium text-foreground">, {{ t('costs.readingBill') }}</span><span v-if="r.estimated" class="text-caption">, {{ t('costs.estimated') }}</span>
             <span v-if="r.note" class="text-caption">, {{ r.note }}</span></span>
           <Button type="button" variant="ghost" size="icon-sm" :aria-label="t('common.delete')" :disabled="busy" @click="remove(r.day)"><Trash2 class="size-4" aria-hidden="true" /></Button>
         </li>
@@ -65,7 +65,9 @@ const remove = (day: string) => run(() => api.del(`/api/meters/${id}/readings/${
       <div class="grid gap-1.5"><Label :for="`rd-val-${id}`">{{ t('costs.readingValue') }} ({{ unit }})</Label>
         <Input :id="`rd-val-${id}`" v-model="f.value" inputmode="decimal" required class="w-36 text-right tabular" placeholder="12.840…" /></div>
       <div class="flex h-9 items-center gap-2"><Switch :id="`rd-est-${id}`" v-model="f.estimated" /><Label :for="`rd-est-${id}`">{{ t('costs.readingEstimated') }}</Label></div>
+      <div class="flex h-9 items-center gap-2"><Switch :id="`rd-bill-${id}`" v-model="f.billing" /><Label :for="`rd-bill-${id}`">{{ t('costs.readingFromBill') }}</Label></div>
       <Button type="submit" variant="outline" :disabled="busy">{{ t('costs.addReading') }}</Button>
     </form>
+    <p class="mt-2 text-xs text-caption">{{ t('costs.readingBillHint') }}</p>
   </Panel>
 </template>

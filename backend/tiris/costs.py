@@ -81,8 +81,8 @@ def load_meter(con: psycopg.Connection, meter_id: int) -> dict:
     tariff_rows = con.execute(
         "SELECT id, valid_from, valid_to, provider, name, energy_ct_net, base_eur_year_net, vat_pct, contract_end "
         "FROM tariffs WHERE meter_id = %s ORDER BY valid_from", (meter_id,)).fetchall()
-    readings = con.execute("SELECT day, value, estimated, note FROM meter_readings WHERE meter_id = %s ORDER BY day",
-                           (meter_id,)).fetchall()
+    readings = con.execute("SELECT day, value, estimated, note, billing FROM meter_readings WHERE meter_id = %s "
+                           "ORDER BY day", (meter_id,)).fetchall()
     plans = con.execute("SELECT id, valid_from, valid_to, amount_gross, note FROM installment_plans "
                         "WHERE meter_id = %s ORDER BY valid_from", (meter_id,)).fetchall()
     payments = con.execute("SELECT id, day, amount, kind, note, external_ref FROM payments WHERE meter_id = %s "
@@ -129,7 +129,7 @@ def compute(con: psycopg.Connection, meter_id: int, today: date, plugs: dict | N
                      "energy_ct_gross": round(float(r[5]) * (1 + float(r[7]) / 100), 4),
                      "base_eur_month_gross": round(float(r[6]) * (1 + float(r[7]) / 100) / 12, 2)}
                     for r in d["tariff_rows"]],
-        "readings": [{"day": r[0].isoformat(), "value": float(r[1]), "estimated": r[2], "note": r[3]}
+        "readings": [{"day": r[0].isoformat(), "value": float(r[1]), "estimated": r[2], "note": r[3], "billing": r[4]}
                      for r in readings],
         "plans": [{"id": p[0], "valid_from": p[1].isoformat(), "valid_to": p[2].isoformat() if p[2] else None,
                    "amount_gross": float(p[3]), "note": p[4]} for p in d["plans"]],
@@ -171,7 +171,7 @@ def compute(con: psycopg.Connection, meter_id: int, today: date, plugs: dict | N
 
     # ---- meter intervals
     intervals = []
-    for (d0, v0, *_), (d1, v1, est1, _) in zip(readings, readings[1:], strict=False):
+    for (d0, v0, *_), (d1, v1, est1, *_) in zip(readings, readings[1:], strict=False):
         days = (d1 - d0).days
         if days <= 0:
             continue
@@ -200,16 +200,18 @@ def compute(con: psycopg.Connection, meter_id: int, today: date, plugs: dict | N
             "plugs_share": round(plugs_day / house_day, 3) if plugs_day and house_day else None,
             "calibration": cal}
 
-    # ---- billing year: from the day after the latest real reading
-    real = [r for r in readings if not r[2]]
-    if real and house_day and price is not None:
-        start = real[-1][0] + timedelta(days=1)
+    # ---- billing year: from the day after the latest reading of a yearly bill. Later readings (own photos of
+    # the meter, supplier estimates) do not start a new year; they replace the projection up to their day.
+    bills = [r for r in readings if r[4]]
+    if bills and house_day and price is not None:
+        bill = bills[-1]
+        start = bill[0] + timedelta(days=1)
         end = add_months(start, 12) - timedelta(days=1)
-        known_until, known_kwh = real[-1][0], 0.0
-        if readings[-1][0] > real[-1][0]:
-            known_until, known_kwh = readings[-1][0], (float(readings[-1][1]) - float(real[-1][1])) * to_kwh
+        known_until, known_kwh = bill[0], 0.0
+        if readings[-1][0] > bill[0]:
+            known_until, known_kwh = readings[-1][0], (float(readings[-1][1]) - float(bill[1])) * to_kwh
         so_far_end = min(today - timedelta(days=1), end)
-        est_kwh, measured = known_kwh, known_until > real[-1][0]
+        est_kwh, measured = known_kwh, known_until > bill[0]
         if so_far_end > known_until:
             n = (so_far_end - known_until).days
             p_wh, _ = plugs_wh(known_until + timedelta(days=1), so_far_end)

@@ -166,7 +166,7 @@ export default {
     noData: 'No measurements for this period.',
     cyclesNote: 'Over 2 days tiris counts on minute or 5-minute values; shorter cycles are missed then.',
   },
-  costs: { meter: 'Meter',
+  costs: { readingBill: 'bill', readingFromBill: 'from the yearly bill', readingBillHint: 'Only a reading from the yearly bill starts a new billing year. Own readings make the forecast more precise.',  meter: 'Meter',
     title: 'Costs',
     meters: 'Meters', addMeter: 'Add meter', meterName: 'Name', meterNumber: 'Meter number', unit: 'Unit',
     kind: { electricity: 'Electricity', gas: 'Gas' },
